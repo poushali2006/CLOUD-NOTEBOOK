@@ -139,6 +139,17 @@ authForm.addEventListener('submit', async (e) => {
 // -------------------------------------------------------------
 // Google Sign-In
 // -------------------------------------------------------------
+auth.getRedirectResult()
+  .then((result) => {
+    if (result && result.user) {
+      showToast('Signed in with Google!');
+    }
+  })
+  .catch((err) => {
+    console.error("Google redirect auth error:", err);
+    handleAuthError(err);
+  });
+
 googleSignInBtn.addEventListener('click', async () => {
   clearAuthError();
   const provider = new firebase.auth.GoogleAuthProvider();
@@ -148,6 +159,16 @@ googleSignInBtn.addEventListener('click', async () => {
     await auth.signInWithPopup(provider);
     showToast('Signed in with Google!');
   } catch (err) {
+    if (err.code === 'auth/popup-blocked') {
+      try {
+        await auth.signInWithRedirect(provider);
+        return;
+      } catch (redirectErr) {
+        console.error("Google redirect auth error:", redirectErr);
+        handleAuthError(redirectErr);
+        return;
+      }
+    }
     console.error("Google auth error:", err);
     handleAuthError(err);
   }
@@ -164,6 +185,8 @@ function handleAuthError(err) {
   } else if (err.code === 'auth/operation-not-allowed') {
     rulesBanner.classList.add('active');
     showAuthError('This sign-in method is not enabled in Firebase Console. Please enable Email/Password or Google under Authentication > Sign-in method.');
+  } else if (err.code === 'auth/popup-blocked') {
+    showAuthError('Sign-in popup was blocked by the browser. Please allow popups for this site and try again.');
   } else if (err.code === 'auth/popup-closed-by-user') {
     showAuthError('Sign-in popup was closed before completing.');
   } else if (err.code === 'auth/unauthorized-domain') {
