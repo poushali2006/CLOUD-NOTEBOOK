@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cloud Dashboard & Notes Hub (Firebase)</title>
+
+  <!-- Firebase SDKs (Compat bundles) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics-compat.js"></script>
+
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-secondary: #1e293b;
+      --bg-card: #1e293b;
+      --bg-hover: #334155;
+      --border-color: #334155;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-light: rgba(59, 130, 246, 0.15);
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --radius: 12px;
+      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2), 0 2px 4px -2px rgba(0, 0, 0, 0.2);
+    }
+
+    [data-theme="light"] {
+      --bg-primary: #f1f5f9;
+      --bg-secondary: #ffffff;
+      --bg-card: #ffffff;
+      --bg-hover: #e2e8f0;
+      --border-color: #e2e8f0;
+      --text-primary: #0f172a;
+      --text-secondary: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-light: rgba(37, 99, 235, 0.1);
+      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Navigation Header */
+    header {
+      background-color: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+      padding: 0.85rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .logo-container {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .logo-badge {
+      background: linear-gradient(135deg, #f5820d, #f59e0b);
+      color: white;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.15rem;
+      box-shadow: 0 2px 4px rgba(245, 158, 11, 0.3);
+    }
+
+    .brand-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .cloud-pill {
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(245, 158, 11, 0.15);
+      color: #f59e0b;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      padding: 2px 8px;
+      border-radius: 12px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    /* Sync Status Badge */
+    .sync-status-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      padding: 5px 10px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--warning);
+    }
+
+    .status-dot.online {
+      background-color: var(--success);
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+    }
+
+    .status-dot.offline {
+      background-color: var(--danger);
+    }
+
+    /* User Profile Chip */
+    .user-profile-badge {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px 4px 6px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      font-size: 0.85rem;
+    }
+
+    .user-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 0.8rem;
+      object-fit: cover;
+    }
+
+    .user-email-text {
+      max-width: 140px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    /* Warning Banner */
+    .banner {
+      background: rgba(245, 158, 11, 0.15);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.3);
+      color: #f59e0b;
+      padding: 0.75rem 2rem;
+      font-size: 0.88rem;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .banner.active {
+      display: flex;
+    }
+
+    /* ========================================= */
+    /* Auth Modal / Screen */
+    /* ========================================= */
+    .auth-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 1.5rem;
+    }
+
+    .auth-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.2);
+      width: 100%;
+      max-width: 420px;
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .auth-header {
+      text-align: center;
+    }
+
+    .auth-header h2 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+      color: var(--text-primary);
+    }
+
+    .auth-header p {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    /* Tabs */
+    .auth-tabs {
+      display: flex;
+      background: var(--bg-primary);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .auth-tab {
+      flex: 1;
+      padding: 0.5rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-align: center;
+      border-radius: 6px;
+      cursor: pointer;
+      color: var(--text-secondary);
+      border: none;
+      background: transparent;
+    }
+
+    .auth-tab.active {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    /* Form Inputs */
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .input-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .input-field {
+      padding: 0.75rem 1rem;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .input-field:focus {
+      border-color: var(--accent);
+    }
+
+    /* Error Box */
+    .auth-error {
+      display: none;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #ef4444;
+      padding: 0.65rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      line-height: 1.4;
+    }
+
+    .auth-error.show {
+      display: block;
+    }
+
+    /* Google Button */
+    .google-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      width: 100%;
+      padding: 0.75rem;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+    }
+
+    .google-btn:hover {
+      background: var(--bg-hover);
+    }
+
+    .google-icon {
+      width: 18px;
+      height: 18px;
+    }
+
+    .auth-divider {
+      display: flex;
+      align-items: center;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+    }
+
+    .auth-divider::before,
+    .auth-divider::after {
+      content: '';
+      flex: 1;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .auth-divider span {
+      padding: 0 0.75rem;
+    }
+
+    /* Dashboard Layout */
+    .dashboard-container {
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.5rem 2rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .stat-label {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .stat-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* Main Workspace */
+    .workspace-layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 1.5rem;
+      flex: 1;
+      min-height: 560px;
+    }
+
+    @media (max-width: 900px) {
+      .workspace-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      height: 600px;
+    }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sidebar-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .notes-list {
+      list-style: none;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      flex: 1;
+      padding-right: 0.25rem;
+    }
+
+    .note-item {
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: var(--bg-primary);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .note-item:hover {
+      border-color: var(--border-color);
+      background: var(--bg-hover);
+    }
+
+    .note-item.active {
+      border-color: var(--accent);
+      background: var(--accent-light);
+    }
+
+    .note-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .note-item-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text-primary);
+    }
+
+    .note-item-time {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+      font-size: 1rem;
+      opacity: 0.6;
+    }
+
+    .delete-btn:hover {
+      opacity: 1;
+      color: var(--danger);
+    }
+
+    /* Editor */
+    .editor-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      height: 600px;
+      overflow: hidden;
+    }
+
+    .editor-toolbar {
+      padding: 0.85rem 1.25rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      background: var(--bg-secondary);
+    }
+
+    .editor-status {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .editor-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .editor-title-input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-primary);
+      font-size: 1.4rem;
+      font-weight: 700;
+      padding: 1.25rem 1.5rem 0.5rem 1.5rem;
+      width: 100%;
+    }
+
+    .editor-title-input::placeholder {
+      color: var(--text-secondary);
+      opacity: 0.6;
+    }
+
+    .editor-textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-primary);
+      font-size: 1.05rem;
+      line-height: 1.6;
+      padding: 0.75rem 1.5rem 1.5rem 1.5rem;
+      resize: none;
+      width: 100%;
+      height: 100%;
+    }
+
+    .editor-textarea::placeholder {
+      color: var(--text-secondary);
+      opacity: 0.6;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.5rem 0.9rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      outline: none;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-outline {
+      background-color: transparent;
+      border-color: var(--border-color);
+      color: var(--text-primary);
+    }
+
+    .btn-outline:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .btn-danger-outline {
+      background-color: transparent;
+      border-color: var(--border-color);
+      color: var(--danger);
+    }
+
+    .btn-danger-outline:hover {
+      background-color: rgba(239, 68, 68, 0.1);
+      border-color: var(--danger);
+    }
+
+    .btn-block {
+      width: 100%;
+      padding: 0.75rem;
+      font-size: 0.95rem;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      background: #0f172a;
+      color: #fff;
+      padding: 0.75rem 1.25rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 2000;
+      border: 1px solid #334155;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Authentication Modal Screen -->
+  <div class="auth-overlay" id="authOverlay">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div style="font-size: 2.2rem; margin-bottom: 0.25rem;">🔥</div>
+        <h2 id="authModalTitle">Welcome Back</h2>
+        <p id="authModalSubtitle">Sign in to sync your cloud notes</p>
+      </div>
+
+      <!-- Auth Mode Tabs -->
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tabSignIn">Sign In</button>
+        <button class="auth-tab" id="tabSignUp">Sign Up</button>
+      </div>
+
+      <!-- Error Box -->
+      <div class="auth-error" id="authErrorMsg"></div>
+
+      <!-- Email / Password Form -->
+      <form class="auth-form" id="authForm">
+        <div class="input-group">
+          <label class="input-label" for="authEmail">Email Address</label>
+          <input 
+            type="email" 
+            class="input-field" 
+            id="authEmail" 
+            placeholder="you@example.com" 
+            required 
+            autocomplete="email"
+          />
+        </div>
+
+        <div class="input-group">
+          <label class="input-label" for="authPassword">Password</label>
+          <input 
+            type="password" 
+            class="input-field" 
+            id="authPassword" 
+            placeholder="••••••••" 
+            required 
+            minlength="6"
+            autocomplete="current-password"
+          />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" id="authSubmitBtn">
+          Sign In
+        </button>
+      </form>
+
+      <div class="auth-divider">
+        <span>OR</span>
+      </div>
+
+      <!-- Google Sign In Button -->
+      <button class="google-btn" id="googleSignInBtn" type="button">
+        <svg class="google-icon" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+        </svg>
+        Continue with Google
+      </button>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <div class="logo-container">
+      <div class="logo-badge">🔥</div>
+      <div class="brand-title">
+        Cloud Dashboard
+        <span class="cloud-pill">Firebase Auth</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <!-- Sync Status -->
+      <div class="sync-status-badge">
+        <span class="status-dot" id="cloudStatusDot"></span>
+        <span id="cloudStatusText">Connecting...</span>
+      </div>
+
+      <!-- User Profile Badge -->
+      <div class="user-profile-badge" id="userProfileBadge">
+        <div class="user-avatar" id="userAvatar">U</div>
+        <span class="user-email-text" id="userEmailText">user@mail.com</span>
+        <button class="btn btn-outline" style="padding: 2px 8px; font-size: 0.75rem;" id="signOutBtn" title="Sign Out">Sign Out</button>
+      </div>
+
+      <!-- Theme Switcher -->
+      <button class="btn btn-outline" id="themeToggleBtn" title="Toggle Light/Dark Theme">
+        <span id="themeIcon">☀️</span> <span id="themeLabel">Light Mode</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Optional Info Banner if Firebase Rules need attention -->
+  <div class="banner" id="rulesBanner">
+    <span>⚠️ <strong>Firebase Notice:</strong> Ensure Email/Password and Google sign-in are enabled in <a href="https://console.firebase.google.com/project/claude-notepad-41c40/authentication/providers" target="_blank" style="color: inherit; text-decoration: underline;">Firebase Console Authentication Providers</a>.</span>
+  </div>
+
+  <!-- Dashboard Container -->
+  <main class="dashboard-container">
+    <!-- Live Stats Grid -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-label">Words</span>
+        <span class="stat-value" id="wordCount">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Characters</span>
+        <span class="stat-value" id="charCount">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Reading Time</span>
+        <span class="stat-value" id="readTime">0 min</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">My Cloud Notes</span>
+        <span class="stat-value" id="notesCount">0</span>
+      </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <div class="workspace-layout">
+      <!-- Notes Sidebar -->
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <span class="sidebar-title">Cloud Drafts</span>
+          <button class="btn btn-primary" id="newNoteBtn">+ New Note</button>
+        </div>
+        <ul class="notes-list" id="notesList">
+          <!-- Dynamically populated from Firestore -->
+        </ul>
+      </aside>
+
+      <!-- Writing Area -->
+      <section class="editor-card">
+        <div class="editor-toolbar">
+          <div class="editor-status">
+            <span class="status-dot online"></span>
+            <span id="saveStatus">Synced to Cloud</span>
+          </div>
+          <div class="editor-actions">
+            <button class="btn btn-outline" id="copyBtn" title="Copy text to clipboard">📋 Copy</button>
+            <button class="btn btn-outline" id="downloadBtn" title="Export as text file">💾 Download</button>
+            <button class="btn btn-danger-outline" id="clearBtn" title="Clear current note">🗑️ Clear</button>
+          </div>
+        </div>
+        <input 
+          type="text" 
+          class="editor-title-input" 
+          id="noteTitle" 
+          placeholder="Untitled Note..." 
+          autocomplete="off"
+        />
+        <textarea 
+          class="editor-textarea" 
+          id="noteContent" 
+          placeholder="Start typing... Everything syncs live to your personal Firebase cloud!"
+        ></textarea>
+      </section>
+    </div>
+  </main>
+
+  <div class="toast" id="toast">Notification</div>
+
+  <script>
+    // -------------------------------------------------------------
+    // Firebase Configuration & Initialization
+    // -------------------------------------------------------------
+    const firebaseConfig = {
+      apiKey: "AIzaSyD8BcqeCSB9Zv-mdBkITbKXk-Cs36_RtNE",
+      authDomain: "claude-notepad-41c40.firebaseapp.com",
+      projectId: "claude-notepad-41c40",
+      storageBucket: "claude-notepad-41c40.firebasestorage.app",
+      messagingSenderId: "988112432502",
+      appId: "1:988112432502:web:f7153f97828f2b28251e57",
+      measurementId: "G-76RETGM434"
+    };
+
+    const app = firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const auth = firebase.auth();
+
+    // -------------------------------------------------------------
+    // App State
+    // -------------------------------------------------------------
+    let currentUser = null;
+    let authMode = 'signin'; // 'signin' or 'signup'
+    let notes = [];
+    let currentNoteId = null;
+    let firestoreUnsubscribe = null;
+    let saveDebounceTimer = null;
+
+    // Elements
+    const authOverlay = document.getElementById('authOverlay');
+    const authModalTitle = document.getElementById('authModalTitle');
+    const authModalSubtitle = document.getElementById('authModalSubtitle');
+    const tabSignIn = document.getElementById('tabSignIn');
+    const tabSignUp = document.getElementById('tabSignUp');
+    const authForm = document.getElementById('authForm');
+    const authEmail = document.getElementById('authEmail');
+    const authPassword = document.getElementById('authPassword');
+    const authSubmitBtn = document.getElementById('authSubmitBtn');
+    const googleSignInBtn = document.getElementById('googleSignInBtn');
+    const authErrorMsg = document.getElementById('authErrorMsg');
+
+    const userProfileBadge = document.getElementById('userProfileBadge');
+    const userAvatar = document.getElementById('userAvatar');
+    const userEmailText = document.getElementById('userEmailText');
+    const signOutBtn = document.getElementById('signOutBtn');
+
+    const cloudStatusDot = document.getElementById('cloudStatusDot');
+    const cloudStatusText = document.getElementById('cloudStatusText');
+    const rulesBanner = document.getElementById('rulesBanner');
+
+    const wordCountEl = document.getElementById('wordCount');
+    const charCountEl = document.getElementById('charCount');
+    const readTimeEl = document.getElementById('readTime');
+    const notesCountEl = document.getElementById('notesCount');
+    const notesListEl = document.getElementById('notesList');
+    const noteTitleEl = document.getElementById('noteTitle');
+    const noteContentEl = document.getElementById('noteContent');
+    const saveStatusEl = document.getElementById('saveStatus');
+    const newNoteBtn = document.getElementById('newNoteBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    const themeIcon = document.getElementById('themeIcon');
+    const themeLabel = document.getElementById('themeLabel');
+    const toastEl = document.getElementById('toast');
+
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.add('show');
+      setTimeout(() => {
+        toastEl.classList.remove('show');
+      }, 2500);
+    }
+
+    function showAuthError(msg) {
+      authErrorMsg.textContent = msg;
+      authErrorMsg.classList.add('show');
+    }
+
+    function clearAuthError() {
+      authErrorMsg.textContent = '';
+      authErrorMsg.classList.remove('show');
+    }
+
+    // -------------------------------------------------------------
+    // Auth Tab Switching
+    // -------------------------------------------------------------
+    tabSignIn.addEventListener('click', () => {
+      authMode = 'signin';
+      tabSignIn.classList.add('active');
+      tabSignUp.classList.remove('active');
+      authModalTitle.textContent = 'Welcome Back';
+      authModalSubtitle.textContent = 'Sign in to access your cloud notes';
+      authSubmitBtn.textContent = 'Sign In';
+      clearAuthError();
+    });
+
+    tabSignUp.addEventListener('click', () => {
+      authMode = 'signup';
+      tabSignUp.classList.add('active');
+      tabSignIn.classList.remove('active');
+      authModalTitle.textContent = 'Create Account';
+      authModalSubtitle.textContent = 'Sign up to start saving notes in Firebase';
+      authSubmitBtn.textContent = 'Sign Up';
+      clearAuthError();
+    });
+
+    // -------------------------------------------------------------
+    // Email / Password Form Submit
+    // -------------------------------------------------------------
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAuthError();
+      const email = authEmail.value.trim();
+      const password = authPassword.value;
+
+      if (!email || !password) return;
+
+      authSubmitBtn.disabled = true;
+      authSubmitBtn.textContent = 'Processing...';
+
+      try {
+        if (authMode === 'signup') {
+          await auth.createUserWithEmailAndPassword(email, password);
+          showToast('Account created successfully!');
+        } else {
+          await auth.signInWithEmailAndPassword(email, password);
+          showToast('Signed in successfully!');
+        }
+      } catch (err) {
+        console.error("Auth error:", err);
+        handleAuthError(err);
+      } finally {
+        authSubmitBtn.disabled = false;
+        authSubmitBtn.textContent = authMode === 'signup' ? 'Sign Up' : 'Sign In';
+      }
+    });
+
+    // -------------------------------------------------------------
+    // Google Sign-In
+    // -------------------------------------------------------------
+    googleSignInBtn.addEventListener('click', async () => {
+      clearAuthError();
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+
+      try {
+        await auth.signInWithPopup(provider);
+        showToast('Signed in with Google!');
+      } catch (err) {
+        console.error("Google auth error:", err);
+        handleAuthError(err);
+      }
+    });
+
+    // Friendly error messaging
+    function handleAuthError(err) {
+      if (err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
+        showAuthError('Invalid email or password.');
+      } else if (err.code === 'auth/email-already-in-use') {
+        showAuthError('This email is already registered. Please click "Sign In".');
+      } else if (err.code === 'auth/weak-password') {
+        showAuthError('Password should be at least 6 characters.');
+      } else if (err.code === 'auth/operation-not-allowed') {
+        rulesBanner.classList.add('active');
+        showAuthError('This sign-in method is not enabled in Firebase Console. Please enable Email/Password or Google under Authentication > Sign-in method.');
+      } else if (err.code === 'auth/popup-closed-by-user') {
+        showAuthError('Sign-in popup was closed before completing.');
+      } else if (err.code === 'auth/unauthorized-domain') {
+        showAuthError('Domain is not authorized for OAuth in Firebase Console. Add this domain in Firebase Authentication Settings.');
+      } else {
+        showAuthError(err.message || 'Authentication failed. Please try again.');
+      }
+    }
+
+    // -------------------------------------------------------------
+    // Sign Out
+    // -------------------------------------------------------------
+    signOutBtn.addEventListener('click', async () => {
+      try {
+        if (firestoreUnsubscribe) firestoreUnsubscribe();
+        await auth.signOut();
+        notes = [];
+        currentNoteId = null;
+        noteTitleEl.value = '';
+        noteContentEl.value = '';
+        renderNotesList();
+        updateMetrics();
+        showToast('Signed out');
+      } catch (err) {
+        console.error("Sign out error:", err);
+      }
+    });
+
+    // -------------------------------------------------------------
+    // Auth State Observer
+    // -------------------------------------------------------------
+    auth.onAuthStateChanged((user) => {
+      currentUser = user;
+      if (user) {
+        // Hide auth modal
+        authOverlay.style.display = 'none';
+
+        // Update header user profile
+        userProfileBadge.style.display = 'flex';
+        userEmailText.textContent = user.displayName || user.email || 'User';
+
+        if (user.photoURL) {
+          userAvatar.innerHTML = `<img src="${user.photoURL}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;" alt="avatar"/>`;
+        } else {
+          const initial = (user.displayName || user.email || 'U').charAt(0).toUpperCase();
+          userAvatar.textContent = initial;
+        }
+
+        cloudStatusDot.className = 'status-dot online';
+        cloudStatusText.textContent = 'Cloud Synced';
+
+        // Subscribe to user-specific Firestore notes collection
+        subscribeToUserNotes(user.uid);
+      } else {
+        // Show auth modal
+        authOverlay.style.display = 'flex';
+        userProfileBadge.style.display = 'none';
+        cloudStatusDot.className = 'status-dot';
+        cloudStatusText.textContent = 'Not signed in';
+      }
+    });
+
+    // -------------------------------------------------------------
+    // Realtime User Notes Firestore Collection
+    // -------------------------------------------------------------
+    function subscribeToUserNotes(userId) {
+      if (firestoreUnsubscribe) firestoreUnsubscribe();
+
+      // Scoped to the specific authenticated user
+      const userNotesCol = db.collection('users').doc(userId).collection('notes');
+
+      firestoreUnsubscribe = userNotesCol
+        .orderBy('updatedAt', 'desc')
+        .onSnapshot(
+          (snapshot) => {
+            cloudStatusDot.className = 'status-dot online';
+            cloudStatusText.textContent = 'Cloud Synced';
+            rulesBanner.classList.remove('active');
+
+            const loadedNotes = [];
+            snapshot.forEach((doc) => {
+              const data = doc.data();
+              let timestamp = new Date();
+              if (data.updatedAt) {
+                if (data.updatedAt.toDate) {
+                  timestamp = data.updatedAt.toDate();
+                } else if (typeof data.updatedAt === 'string' || typeof data.updatedAt === 'number') {
+                  timestamp = new Date(data.updatedAt);
+                }
+              }
+
+              loadedNotes.push({
+                id: doc.id,
+                title: data.title || '',
+                content: data.content || '',
+                updatedAt: timestamp.toISOString()
+              });
+            });
+
+            // If user has no notes yet, create a default welcome note
+            if (loadedNotes.length === 0) {
+              seedUserWelcomeNote(userNotesCol);
+              return;
+            }
+
+            notes = loadedNotes;
+
+            if (!notes.some(n => n.id === currentNoteId) && notes.length > 0) {
+              currentNoteId = notes[0].id;
+              loadActiveNote();
+            }
+
+            renderNotesList();
+            updateMetrics();
+          },
+          (error) => {
+            console.error("Firestore user notes error:", error);
+            cloudStatusDot.className = 'status-dot offline';
+            cloudStatusText.textContent = 'Permission Denied / Offline';
+            if (error.code === 'permission-denied') {
+              rulesBanner.classList.add('active');
+            }
+          }
+        );
+    }
+
+    async function seedUserWelcomeNote(userNotesCol) {
+      try {
+        const welcomeDoc = userNotesCol.doc();
+        await welcomeDoc.set({
+          title: "Welcome to your Cloud Notepad!",
+          content: "👋 Hello and welcome!\n\nThis note is linked directly to your authenticated Firebase account.\n\nKey Highlights:\n- 100% private to your account.\n- Real-time cloud sync across devices.\n- Full support for Email & Google Sign-In.\n\nStart drafting your ideas!",
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        currentNoteId = welcomeDoc.id;
+      } catch (err) {
+        console.warn("Could not seed initial note:", err);
+      }
+    }
+
+    // -------------------------------------------------------------
+    // UI Rendering & Editor
+    // -------------------------------------------------------------
+    function renderNotesList() {
+      notesListEl.innerHTML = '';
+      notesCountEl.textContent = notes.length;
+
+      notes.forEach((note) => {
+        const li = document.createElement('li');
+        li.className = `note-item ${note.id === currentNoteId ? 'active' : ''}`;
+
+        const dateObj = new Date(note.updatedAt);
+        const timeFormatted = isNaN(dateObj.getTime()) ? '' : dateObj.toLocaleDateString(undefined, {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+
+        li.innerHTML = `
+          <div class="note-meta">
+            <div class="note-item-title">${escapeHtml(note.title.trim() || 'Untitled Note')}</div>
+            <div class="note-item-time">${timeFormatted}</div>
+          </div>
+          <button class="delete-btn" title="Delete note" data-id="${note.id}">✕</button>
+        `;
+
+        li.addEventListener('click', (e) => {
+          if (e.target.classList.contains('delete-btn')) {
+            e.stopPropagation();
+            deleteNote(e.target.getAttribute('data-id'));
+          } else {
+            selectNote(note.id);
+          }
+        });
+
+        notesListEl.appendChild(li);
+      });
+    }
+
+    function selectNote(id) {
+      if (currentNoteId === id) return;
+      currentNoteId = id;
+      loadActiveNote();
+      renderNotesList();
+    }
+
+    function loadActiveNote() {
+      const active = notes.find((n) => n.id === currentNoteId);
+      if (active) {
+        if (document.activeElement !== noteTitleEl) {
+          noteTitleEl.value = active.title || '';
+        }
+        if (document.activeElement !== noteContentEl) {
+          noteContentEl.value = active.content || '';
+        }
+        updateMetrics();
+      }
+    }
+
+    // -------------------------------------------------------------
+    // Note Actions: Create, Update, Delete
+    // -------------------------------------------------------------
+    async function createNewNote() {
+      if (!currentUser) {
+        showToast('Please sign in first');
+        return;
+      }
+
+      try {
+        const userNotesCol = db.collection('users').doc(currentUser.uid).collection('notes');
+        const docRef = userNotesCol.doc();
+        await docRef.set({
+          title: '',
+          content: '',
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        currentNoteId = docRef.id;
+        noteTitleEl.value = '';
+        noteContentEl.value = '';
+        noteTitleEl.focus();
+        showToast('Created new note');
+      } catch (err) {
+        console.error("Create note failed:", err);
+        showToast('Failed to create note in Cloud');
+      }
+    }
+
+    async function deleteNote(id) {
+      if (!currentUser) return;
+      if (confirm('Delete this note permanently?')) {
+        try {
+          await db.collection('users').doc(currentUser.uid).collection('notes').doc(id).delete();
+          showToast('Note deleted');
+        } catch (err) {
+          console.error("Delete note failed:", err);
+          showToast('Failed to delete note');
+        }
+      }
+    }
+
+    function onInputUpdate() {
+      saveStatusEl.textContent = 'Saving...';
+      updateMetrics();
+
+      const current = notes.find((n) => n.id === currentNoteId);
+      if (current) {
+        current.title = noteTitleEl.value;
+        current.content = noteContentEl.value;
+        current.updatedAt = new Date().toISOString();
+        renderNotesList();
+      }
+
+      clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = setTimeout(async () => {
+        if (currentUser && currentNoteId) {
+          try {
+            await db.collection('users').doc(currentUser.uid).collection('notes').doc(currentNoteId).set({
+              title: noteTitleEl.value,
+              content: noteContentEl.value,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+            saveStatusEl.textContent = 'Synced to Cloud';
+          } catch (err) {
+            console.warn("Save failed:", err);
+            saveStatusEl.textContent = 'Save Failed';
+          }
+        }
+      }, 350);
+    }
+
+    // -------------------------------------------------------------
+    // Metrics Calculation
+    // -------------------------------------------------------------
+    function updateMetrics() {
+      const text = noteContentEl.value.trim();
+      const chars = text.length;
+      const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+      const readingMinutes = Math.ceil(words / 200);
+
+      wordCountEl.textContent = words.toLocaleString();
+      charCountEl.textContent = chars.toLocaleString();
+      readTimeEl.textContent = words === 0 ? '0 min' : `${readingMinutes} min`;
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // -------------------------------------------------------------
+    // Toolbar Actions
+    // -------------------------------------------------------------
+    copyBtn.addEventListener('click', async () => {
+      const fullContent = `${noteTitleEl.value ? noteTitleEl.value + '\n\n' : ''}${noteContentEl.value}`;
+      if (!fullContent.trim()) {
+        showToast('Note is empty!');
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(fullContent);
+        showToast('Copied to clipboard!');
+      } catch (err) {
+        showToast('Failed to copy');
+      }
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      const title = noteTitleEl.value.trim() || 'cloud_note';
+      const content = noteContentEl.value;
+      const fullText = `${title}\n\n${content}`;
+      const blob = new Blob([fullText], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${title.toLowerCase().replace(/[^a-z0-9]/gi, '_')}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Download started');
+    });
+
+    clearBtn.addEventListener('click', () => {
+      if (confirm('Clear the content of this note?')) {
+        noteTitleEl.value = '';
+        noteContentEl.value = '';
+        onInputUpdate();
+        showToast('Note cleared');
+      }
+    });
+
+    // Theme Switcher
+    const THEME_KEY = 'dashboard_theme';
+    function setTheme(theme) {
+      if (theme === 'light') {
+        document.body.setAttribute('data-theme', 'light');
+        themeIcon.textContent = '🌙';
+        themeLabel.textContent = 'Dark Mode';
+        localStorage.setItem(THEME_KEY, 'light');
+      } else {
+        document.body.removeAttribute('data-theme');
+        themeIcon.textContent = '☀️';
+        themeLabel.textContent = 'Light Mode';
+        localStorage.setItem(THEME_KEY, 'dark');
+      }
+    }
+
+    themeToggleBtn.addEventListener('click', () => {
+      const isLight = document.body.getAttribute('data-theme') === 'light';
+      setTheme(isLight ? 'dark' : 'light');
+    });
+
+    // Event Listeners
+    noteTitleEl.addEventListener('input', onInputUpdate);
+    noteContentEl.addEventListener('input', onInputUpdate);
+    newNoteBtn.addEventListener('click', createNewNote);
+
+    // Initial theme
+    const savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
+    setTheme(savedTheme);
+  </script>
+</body>
+</html>
