@@ -1,9 +1,11 @@
 // -------------------------------------------------------------
 // Firebase Configuration & Initialization
 // -------------------------------------------------------------
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: "AIzaSyD8BcqeCSB9Zv-mdBkITbKXk-Cs36_RtNE",
   authDomain: "claude-notepad-41c40.firebaseapp.com",
+  databaseURL: "https://claude-notepad-41c40-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "claude-notepad-41c40",
   storageBucket: "claude-notepad-41c40.firebasestorage.app",
   messagingSenderId: "988112432502",
