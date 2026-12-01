@@ -333,6 +333,12 @@ header {
   background: var(--bg-hover);
 }
 
+.google-btn:disabled,
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .google-icon {
   width: 18px;
   height: 18px;

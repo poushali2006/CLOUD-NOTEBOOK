@@ -16,6 +16,10 @@ const firebaseConfig = {
 const app = firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const auth = firebase.auth();
+auth.useDeviceLanguage();
+auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch((err) => {
+  console.warn("Auth persistence warning:", err);
+});
 
 // -------------------------------------------------------------
 // App State
@@ -139,8 +143,25 @@ authForm.addEventListener('submit', async (e) => {
 });
 
 // -------------------------------------------------------------
-// Google Sign-In
+// Google Sign-In Provider & Flow ("Continue with Google")
 // -------------------------------------------------------------
+function createGoogleProvider() {
+  const provider = new firebase.auth.GoogleAuthProvider();
+  provider.addScope('profile');
+  provider.addScope('email');
+  provider.setCustomParameters({ prompt: 'select_account' });
+  return provider;
+}
+
+function setGoogleButtonLoading(isLoading) {
+  googleSignInBtn.disabled = isLoading;
+  const label = googleSignInBtn.querySelector('.google-btn-text');
+  if (label) {
+    label.textContent = isLoading ? 'Connecting to Google...' : 'Continue with Google';
+  }
+}
+
+// Complete any pending Google redirect sign-in on page load
 auth.getRedirectResult()
   .then((result) => {
     if (result && result.user) {
@@ -154,18 +175,27 @@ auth.getRedirectResult()
 
 googleSignInBtn.addEventListener('click', async () => {
   clearAuthError();
-  const provider = new firebase.auth.GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
+
+  if (window.location.protocol === 'file:') {
+    showAuthError('Google Sign-In requires http://localhost or https://. Please open the app via http://localhost:3000.');
+    return;
+  }
+
+  const provider = createGoogleProvider();
+  setGoogleButtonLoading(true);
+  let redirecting = false;
 
   try {
     await auth.signInWithPopup(provider);
     showToast('Signed in with Google!');
   } catch (err) {
-    if (err.code === 'auth/popup-blocked') {
+    if (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment') {
       try {
+        redirecting = true;
         await auth.signInWithRedirect(provider);
         return;
       } catch (redirectErr) {
+        redirecting = false;
         console.error("Google redirect auth error:", redirectErr);
         handleAuthError(redirectErr);
         return;
@@ -173,6 +203,10 @@ googleSignInBtn.addEventListener('click', async () => {
     }
     console.error("Google auth error:", err);
     handleAuthError(err);
+  } finally {
+    if (!redirecting) {
+      setGoogleButtonLoading(false);
+    }
   }
 });
 
@@ -184,15 +218,21 @@ function handleAuthError(err) {
     showAuthError('This email is already registered. Please click "Sign In".');
   } else if (err.code === 'auth/weak-password') {
     showAuthError('Password should be at least 6 characters.');
+  } else if (err.code === 'auth/account-exists-with-different-credential') {
+    showAuthError('An account already exists with this email using a different sign-in method. Try signing in with Email & Password.');
   } else if (err.code === 'auth/operation-not-allowed') {
     rulesBanner.classList.add('active');
-    showAuthError('This sign-in method is not enabled in Firebase Console. Please enable Email/Password or Google under Authentication > Sign-in method.');
+    showAuthError('This sign-in method is not enabled in Firebase Console. Enable Email/Password or Google under Authentication > Sign-in method.');
   } else if (err.code === 'auth/popup-blocked') {
     showAuthError('Sign-in popup was blocked by the browser. Please allow popups for this site and try again.');
-  } else if (err.code === 'auth/popup-closed-by-user') {
-    showAuthError('Sign-in popup was closed before completing.');
+  } else if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') {
+    showAuthError('Google sign-in was cancelled before completing.');
+  } else if (err.code === 'auth/operation-not-supported-in-this-environment') {
+    showAuthError('Google Sign-In requires http://localhost or https:// (not file://).');
+  } else if (err.code === 'auth/network-request-failed') {
+    showAuthError('Network error. Please check your internet connection and try again.');
   } else if (err.code === 'auth/unauthorized-domain') {
-    showAuthError('Domain is not authorized for OAuth in Firebase Console. Add this domain in Firebase Authentication Settings.');
+    showAuthError('Domain is not authorized for OAuth in Firebase Console. Add this domain in Firebase Authentication > Settings > Authorized domains.');
   } else {
     showAuthError(err.message || 'Authentication failed. Please try again.');
   }
